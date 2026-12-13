@@ -127,6 +127,7 @@ func (w *WarpgateClient) detectWarpgateBinary(explicitPath string) error {
 
 	w.binaryPath = binaryPath
 	w.cliVersion = version
+	w.cliDetected = true
 	return nil
 }
 

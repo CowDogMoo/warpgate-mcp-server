@@ -45,7 +45,7 @@ func TestWarpgateTemplatesListIntegration(t *testing.T) {
 		t.Skip("Skipping: warpgate CLI not installed")
 	}
 
-	output, err := client.WarpgateTemplatesList(context.Background(), "", "json")
+	output, err := client.WarpgateTemplatesList(context.Background(), "", "json", false)
 	if err != nil {
 		t.Logf("Templates list returned error (may be expected): %v", err)
 		return
