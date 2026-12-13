@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -e
+set -eo pipefail
 
 TESTS_TO_RUN=$1
 RETURN_CODE=0
@@ -17,6 +17,14 @@ if [[ -z "${TESTS_TO_RUN}" ]]; then
 	echo "Example - Run tests for modified files: bash run-go-tests.sh modified" | tee -a "$LOGFILE"
 	exit 1
 fi
+
+run_go_test() {
+	local status=0
+	go test "$@" 2>&1 | tee -a "$LOGFILE" || status=$?
+	if [[ "${status}" -ne 0 ]]; then
+		RETURN_CODE=${status}
+	fi
+}
 
 run_tests() {
 	local coverage_file=$1
@@ -43,15 +51,19 @@ run_tests() {
 	fi
 
 	if [[ "${TESTS_TO_RUN}" == 'coverage' ]]; then
-		go test -v -race -failfast -tags=integration -coverprofile="${coverage_file}" ./... 2>&1 | tee -a "$LOGFILE"
+		run_go_test -v -race -failfast -tags=integration -coverprofile="${coverage_file}" ./...
 	elif [[ "${TESTS_TO_RUN}" == 'all' ]]; then
-		go test -v -race -failfast ./... 2>&1 | tee -a "$LOGFILE"
+		run_go_test -v -race -failfast ./...
 	elif [[ "${TESTS_TO_RUN}" == 'short' ]] && [[ "${GITHUB_ACTIONS}" != "true" ]]; then
-		go test -v -short -failfast -race ./... 2>&1 | tee -a "$LOGFILE"
+		run_go_test -v -short -failfast -race ./...
 	elif [[ "${TESTS_TO_RUN}" == 'modified' ]]; then
 		# Run tests for modified files
-		local modified_files
-		IFS=$'\n' read -r -a modified_files <<<"$(git diff --name-only --cached | grep '\.go$')"
+		local modified_files=()
+		while IFS= read -r file; do
+			if [[ -n "$file" ]]; then
+				modified_files+=("$file")
+			fi
+		done < <(git diff --name-only --cached | grep '\.go$' || true)
 
 		local pkg_dirs=()
 
@@ -63,19 +75,23 @@ run_tests() {
 		done
 
 		# Remove duplicate package directories
-		IFS=$'\n' read -r -a pkg_dirs <<<"$(sort -u <<<"${pkg_dirs[*]}")"
-		unset IFS
+		local unique_dirs=()
+		if [[ "${#pkg_dirs[@]}" -gt 0 ]]; then
+			while IFS= read -r dir; do
+				if [[ -n "$dir" ]]; then
+					unique_dirs+=("$dir")
+				fi
+			done < <(printf '%s\n' "${pkg_dirs[@]}" | sort -u)
+		fi
 
-		for dir in "${pkg_dirs[@]}"; do
-			go test -v -short -race -failfast "./$dir/..." 2>&1 | tee -a "$LOGFILE"
+		for dir in "${unique_dirs[@]}"; do
+			run_go_test -v -short -race -failfast "./$dir/..."
 		done
 	else
 		if [[ "${GITHUB_ACTIONS}" != 'true' ]]; then
-			go test -v -failfast -race "./.../${TESTS_TO_RUN}" 2>&1 | tee -a "$LOGFILE"
+			run_go_test -v -failfast -race "./.../${TESTS_TO_RUN}"
 		fi
 	fi
-
-	RETURN_CODE=$?
 }
 
 if [[ "${TESTS_TO_RUN}" == 'coverage' ]]; then
@@ -86,5 +102,5 @@ fi
 
 if [[ "${RETURN_CODE}" -ne 0 ]]; then
 	echo "unit tests failed" | tee -a "$LOGFILE"
-	exit 1
+	exit "${RETURN_CODE}"
 fi
