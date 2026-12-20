@@ -20,7 +20,7 @@ permissions: {}
 
 jobs:
   go-ci:
-    uses: CowDogMoo/renovate-config/.github/workflows/go-ci.yaml@da66a3157d66a4f74245758dba56e2864914ddf9 # main
+    uses: CowDogMoo/renovate-config/.github/workflows/go-ci.yaml@7d9c8bf22d1272b04a6784164e606534d4653742 # main
     permissions:
       contents: read
     with:
